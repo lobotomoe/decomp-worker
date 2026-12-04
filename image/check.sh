@@ -41,6 +41,7 @@ while True: time.sleep(0.05)' > /dev/null
 sleep 2
 decomp-worker-job status spin > "$scratch/status" || true
 grep -q "progress: spin:" "$scratch/status" || { echo "a job's progress did not reach its status:" >&2; cat "$scratch/status" >&2; exit 1; }
+grep -q "  memory: " "$scratch/status" || { echo "a running job's status said nothing of memory:" >&2; cat "$scratch/status" >&2; exit 1; }
 decomp-worker-job where spin > "$scratch/where" || { echo "decomp-worker-job where failed:" >&2; cat "$scratch/where" >&2; exit 1; }
 grep -q "spin_for_the_check" "$scratch/where" || { echo "the stack did not name the running function:" >&2; cat "$scratch/where" >&2; exit 1; }
 if decomp-worker-job where bare > /dev/null 2>&1; then echo "where signalled a process that does not catch SIGUSR1" >&2; exit 1; fi

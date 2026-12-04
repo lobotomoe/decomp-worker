@@ -16,9 +16,17 @@ time. `decomp-worker-info` prints this on the machine.
 A running job's `status` says what it is doing under its first line: the
 busiest process of its tree, the cores the tree used over the last second
 (1.0 on a 32-core machine is a single-threaded step), how long the log has
-been quiet with its last line, and the job's own progress. Every job is
+been quiet with its last line, the container's memory against its cgroup
+limit with the processes killed for memory since the job began, and the
+job's own progress. Every job is
 handed `DECOMP_WORKER_PROGRESS`, a file to append lines like
 `similar: 1200 of 3700` to; status prints the last one and its age.
+
+`free` and /proc/meminfo show the host's memory, not the container's: on
+vast.ai a 94 GB host held one at 64 GB. Past the limit the kernel kills a
+process; a process pool then fails or hangs without a word, and only the
+count of kills in `status` names the cause. `decomp-worker-info` reports the
+limit as `memory_gb` and the host's as `host_memory_gb`.
 
 `where` asks the process for its stack with SIGUSR1, which every Python
 process a job starts catches (the image loads `decomp_worker_stacks` into

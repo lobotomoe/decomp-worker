@@ -53,6 +53,17 @@ sample() { local pid; declare -A before
 	# A process that ended within the second has no ticks left to read and
 	# counts as none, not as the negative of what it had.
 	for pid in "$@"; do [ -e "/proc/$pid" ] && echo "$(( $(ticks "$pid") - ${before[$pid]:-0} )) $pid"; done | sort -rn; }
+# The container's memory as its cgroup counts it, and how many processes the
+# kernel has killed for it. `free` and /proc/meminfo show the host's, which
+# can be far above the limit a job is actually held to.
+cgroup=/sys/fs/cgroup
+oom_kills() { awk '$1 == "oom_kill" { print $2; found = 1 } END { if (!found) print 0 }' "$cgroup/memory.events" 2>/dev/null || echo 0; }
+memory() { local job="$1" current limit killed
+	[ -r "$cgroup/memory.current" ] || { echo "  memory: no cgroup v2 accounting to read"; return; }
+	current=$(cat "$cgroup/memory.current"); limit=$(cat "$cgroup/memory.max")
+	killed=$(( $(oom_kills) - $(cat "$job/oom" 2>/dev/null || echo 0) ))
+	if [ "$limit" = max ]; then limit="no limit"; else limit="$(( limit / 1073741824 )) GB"; fi
+	echo "  memory: $(( current / 1073741824 )) GB of $limit, $killed processes killed for memory since the job began"; }
 describe() {
 	local job="$1" used=0 top="" ticked pid hz quiet
 	local -a pids
@@ -71,6 +82,7 @@ describe() {
 	else
 		echo "  log: empty"
 	fi
+	memory "$job"
 	if [ -s "$job/progress" ]; then
 		echo "  progress: $(tail -n 1 "$job/progress" | cut -c1-160) ($(( $(date +%s) - $(stat -c %Y "$job/progress") ))s ago)"
 	fi
@@ -79,7 +91,12 @@ describe() {
 status() {
 	[ -d "$1" ] || { echo "no such job" >&2; return 2; }
 	if [ -f "$1/exit" ]; then
-		code="$(cat "$1/exit")"; echo "exited $code after $(( $(stat -c %Y "$1/exit") - $(stat -c %Y "$1/pid") ))s"; return "$code"
+		code="$(cat "$1/exit")"; echo "exited $code after $(( $(stat -c %Y "$1/exit") - $(stat -c %Y "$1/pid") ))s"
+		# A pool whose worker was killed for memory dies or hangs with no
+		# word of why; the count since the job began says it.
+		killed=$(( $(oom_kills) - $(cat "$1/oom" 2>/dev/null || echo 0) ))
+		[ "$killed" -eq 0 ] || echo "  $killed processes killed for memory since the job began"
+		return "$code"
 	fi
 	if running "$1"; then
 		echo "running for $(( $(date +%s) - $(stat -c %Y "$1/pid") ))s"
@@ -99,6 +116,7 @@ start)
 	rm -rf "$job"; mkdir -p "$job"
 	printf '%q ' "$@" > "$job/command"
 	: > "$job/progress"
+	oom_kills > "$job/oom"
 	: > "$job/stacks"
 	DECOMP_WORKER_PROGRESS="$job/progress" DECOMP_WORKER_STACKS="$job/stacks" setsid nohup bash -c 'echo $$ > "$0/pid"; "$@" > "$0/log" 2>&1; echo $? > "$0/exit"' "$job" "$@" > /dev/null 2>&1 < /dev/null &
 	# The pid is the job's own word that it began; without waiting for it a

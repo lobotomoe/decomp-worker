@@ -27,6 +27,9 @@ RUN dpkg --add-architecture i386 \
         git file jq ripgrep tree bsdextrautils \
     # Building.
         build-essential ninja-build cmake pkg-config patch \
+    # clang parses C and C++ headers for tools that read a project's
+    # types (castxml, libclang bindings, context checks).
+        clang \
         python3 python3-pip python3-venv python3-numpy python3-capstone python3-pyelftools python3-pytest python3-pytest-xdist \
     # Binutils for the consoles' processors, and MinGW for building a
     # Windows tool from source.
@@ -36,6 +39,11 @@ RUN dpkg --add-architecture i386 \
     # them), and is the larger part of this image.
         wine wine32 wine64 \
  && rm -rf /var/lib/apt/lists/*
+
+# Unicorn runs a console's machine code inside a Python process, for
+# comparing what two builds of a function do. Ubuntu 22.04 does not package
+# it; the wheel carries its own engine.
+RUN python3 -m pip install --no-cache-dir unicorn==2.1.2
 
 # No Wine prefix is made here: it is 327 MB compressed, a third of the
 # image, to save the few seconds Wine takes to make one on first use.

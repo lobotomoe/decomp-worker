@@ -4,12 +4,14 @@
 # machine, `decomp-worker-check` says whether it is the image it claims to be.
 set -euo pipefail
 for tool in ssh rsync rclone curl wget aria2c unzip zip 7z xz zstd tmux htop parallel pv \
-            git file jq rg tree hexdump gcc g++ make ninja cmake python3 pip3 \
+            git file jq rg tree hexdump gcc g++ clang make ninja cmake python3 pip3 \
             mips-linux-gnu-objdump powerpc-linux-gnu-objdump arm-none-eabi-objdump \
             i686-w64-mingw32-gcc wine; do
 	command -v "$tool" >/dev/null || { echo "missing: $tool" >&2; exit 1; }
 done
 python3 -c "import numpy, capstone, elftools, venv, pytest, xdist"
+# The wheel brings its own engine; opening one proves it loads.
+python3 -c "import unicorn; unicorn.Uc(unicorn.UC_ARCH_PPC, unicorn.UC_MODE_PPC32 | unicorn.UC_MODE_BIG_ENDIAN)"
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 printf '#include <stdio.h>\nint main(void) { puts("ran under wine"); return 0; }\n' > "$scratch/hello.c"

@@ -68,8 +68,8 @@ that greps a log for "done" cannot, and waits forever on the third.
 
 `decomp-worker-check` lists and proves it. Moving files: rsync, rclone,
 aria2c, curl, wget. Archives: 7z, zip, xz, zstd. Reading: rg, jq, file,
-hexdump, tree. Building: gcc, ninja, cmake, make, python3 with numpy,
-capstone, pyelftools, pytest and pytest-xdist; `python3 -m venv` for
+hexdump, tree. Building: gcc, ninja, cmake, make, clang, python3 with numpy,
+capstone, unicorn, pyelftools, pytest and pytest-xdist; `python3 -m venv` for
 anything else. Binutils: `mips-linux-gnu-`, `powerpc-linux-gnu-`,
 `arm-none-eabi-`. Wine 32 and 64.
 
